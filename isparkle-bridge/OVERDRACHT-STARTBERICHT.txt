@@ -1,0 +1,15 @@
+Plak dit als eerste bericht in Claude Code op je pc (start Claude Code in de map ligteralijs\isparkle-bridge):
+
+------------------------------------------------------------------------
+Ik neem het project iSparkle Bridge over uit een Claude Code-cloudsessie. Lees eerst OVERDRACHT.md en CLAUDE.md in deze map.
+
+Situatie: de app is gebouwd en de unit tests slagen, maar er is nog niets getest op de echte lampjes. De Pixel Tablet hangt via adb aan deze pc (controleer met `adb devices`).
+
+Wat ik nu wil:
+1. Controleer dat het project bij mij bouwt (`gradlew :core:test` en `gradlew :app:assembleRelease`). Help me met JDK/Android SDK als dat ontbreekt.
+2. Installeer de app op de tablet via adb, geef de rechten en open hem. Zeg wanneer ik op de tablet "5. Klaar – dienst starten" moet drukken.
+3. Begeleid me door docs/TESTPLAN.md, stap voor stap. Volg ondertussen `adb logcat -s iSparkleBridge` en zeg per stap wat je in de TX/RX-regels ziet en of het klopt.
+4. Houd bevindingen bij in docs/TESTRESULTATEN.md. Stel fixes voor in de code (met unit tests in core/ waar het om protocol of toestand gaat), maar vraag eerst voordat je iets groots verandert.
+
+Belangrijk: alles in het Nederlands, geen code kopiëren uit Gaben5224/iSparkle, geen geheimen in code of log, en alleen werken in de map isparkle-bridge.
+------------------------------------------------------------------------
