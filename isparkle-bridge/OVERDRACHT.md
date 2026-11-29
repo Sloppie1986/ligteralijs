@@ -65,10 +65,10 @@ adb shell am start -n nl.isparklebridge/.ui.MainActivity
 # daarna op de tablet: "5. Klaar – dienst starten"
 
 adb logcat -s iSparkleBridge          # live log (zelfde regels als het Diagnose-scherm; TX/RX in ASCII + hex)
-adb shell run-as nl.isparklebridge cat files/isparkle-log.txt   # werkt NIET op release-build (niet debuggable)
 ```
-Tip: voor `run-as` of uitgebreider debuggen: `gradlew assembleDebug` (debuggable build, zelfde sleutel → zelfde
-package, maar wissel niet zomaar tussen debug/release zonder te weten dat dat kan).
+Het logbestand op de tablet (`files/isparkle-log.txt`) is bij de release-build niet via `run-as` te lezen.
+Nodig? Bouw dan `gradlew :app:assembleDebug` (zelfde package en sleutel, dus installeerbaar over de release
+heen, instellingen blijven) en gebruik `adb shell run-as nl.isparklebridge cat files/isparkle-log.txt`.
 Het log staat ook in de app: **Diagnose › Delen/Kopiëren**.
 
 Package: `nl.isparklebridge`. Pakketnaam, sleutel en versie: zie `app/build.gradle.kts`.
