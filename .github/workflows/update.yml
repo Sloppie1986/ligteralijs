@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write   # nodig om de site naar de gh-pages branch te pushen
+  actions: write    # nodig om een stilgevallen klok weer te starten
 
 concurrency:
   group: site
@@ -101,3 +102,20 @@ jobs:
           git add -A
           git commit -qm "Bijgewerkt $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+
+  # Waakhond: als de klok (klok.yml) niet meer loopt, hem meteen weer starten.
+  # Elke update-run (ook de onregelmatige geplande van GitHub) kan de klok zo weer wekken.
+  klok-wekken:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    needs: build
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Loopt de klok nog?
+        run: |
+          actief=$(gh run list --workflow klok.yml --limit 20 --json status \
+            --jq '[.[] | select(.status == "in_progress" or .status == "queued" or .status == "pending" or .status == "waiting" or .status == "requested")] | length')
+          if [ "${actief:-0}" -gt 0 ]; then echo "klok loopt"; else echo "klok stond stil, opnieuw starten"; gh workflow run klok.yml --ref main; fi
