@@ -1,0 +1,70 @@
+# Kerstboom volgt de lampen in woonkamer, keuken en eettafel.
+#
+# WAAR PLAKKEN: Instellingen › Automatiseringen en scènes › + Automatisering maken
+#   › Nieuwe automatisering › ⋮ (rechtsboven) › Bewerken in YAML › alles vervangen door
+#   onderstaande tekst › Opslaan.
+#   (Of: onderaan automations.yaml toevoegen als lijst-item, beginnend met "- alias:",
+#    en daarna Ontwikkelhulpmiddelen › YAML › Automatiseringen herladen.)
+#
+# CONTROLEER EERST de entity_id's (Instellingen › Apparaten en diensten › Entiteiten):
+#   light.woonkamer_2  – de groep "Woonkamer" (er bestaan twee lampen met de naam Woonkamer!)
+#   light.keuken, light.eettafel
+#   light.kerstboom    – maakt de iSparkle Bridge zelf aan via MQTT-discovery
+#
+# Gedrag:
+#   AAN  als woonkamer én keuken aan zijn (10 s stabiel)
+#   UIT  als woonkamer, keuken én eettafel alle drie uit zijn (10 s stabiel)
+#   anders: niets veranderen (dus geen geflapper bij tussenstanden)
+#   Na een herstart van Home Assistant of als de bridge weer online komt wordt
+#   dezelfde regel opnieuw toegepast, zodat de boom altijd klopt.
+
+alias: Kerstboom volgt woonkamerverlichting
+description: Kerstboom (iSparkle) aan/uit op basis van woonkamer, keuken en eettafel
+mode: queued
+max: 3
+triggers:
+  - trigger: state
+    entity_id:
+      - light.woonkamer_2
+      - light.keuken
+      - light.eettafel
+    for:
+      seconds: 10
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id: light.kerstboom
+    from: unavailable
+    for:
+      seconds: 30
+conditions: []
+actions:
+  # Bij HA-start eerst even wachten tot MQTT en de lampen hun toestand hebben.
+  - if:
+      - condition: template
+        value_template: "{{ trigger.platform == 'homeassistant' }}"
+    then:
+      - delay:
+          seconds: 60
+  - choose:
+      - alias: Woonkamer en keuken aan → kerstboom aan
+        conditions:
+          - condition: template
+            value_template: >
+              {{ is_state('light.woonkamer_2', 'on') and is_state('light.keuken', 'on')
+                 and not is_state('light.kerstboom', 'on') }}
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: light.kerstboom
+      - alias: Alle drie uit → kerstboom uit
+        conditions:
+          - condition: template
+            value_template: >
+              {{ is_state('light.woonkamer_2', 'off') and is_state('light.keuken', 'off')
+                 and is_state('light.eettafel', 'off')
+                 and not is_state('light.kerstboom', 'off') }}
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: light.kerstboom
