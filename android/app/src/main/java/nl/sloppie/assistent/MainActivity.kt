@@ -131,6 +131,10 @@ class MainActivity : Activity() {
             instellingen.zwevendVenster = it
             if (it && !Settings.canDrawOverlays(this)) vraagZwevend()
         }
+        schakelaar("Piepjes van de spraakherkenning stilzetten (meldingsgeluid staat uit zolang Sloppie luistert)", instellingen.piepjesDempen) {
+            instellingen.piepjesDempen = it
+            if (!it) PiepDemper(this).herstel()
+        }
         schakelaar("Doorpraten: na elk antwoord nog even luisteren zonder wekwoord", instellingen.doorpraten) { instellingen.doorpraten = it }
         kop("Wekwoord")
         uitleg("Wat je na \"Hé\" roept.")

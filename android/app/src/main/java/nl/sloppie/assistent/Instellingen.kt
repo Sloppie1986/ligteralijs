@@ -59,6 +59,11 @@ class Instellingen(context: Context) {
         get() = prefs.getBoolean("zwevend", true)
         set(v) = prefs.edit().putBoolean("zwevend", v).apply()
 
+    /** De piep van Google bij elke herstart van de spraakherkenning stilzetten (meldingsvolume). */
+    var piepjesDempen: Boolean
+        get() = prefs.getBoolean("piep_dempen", true)
+        set(v) = prefs.edit().putBoolean("piep_dempen", v).apply()
+
     var actief: Boolean
         get() = prefs.getBoolean("actief", false)
         set(v) = prefs.edit().putBoolean("actief", v).apply()

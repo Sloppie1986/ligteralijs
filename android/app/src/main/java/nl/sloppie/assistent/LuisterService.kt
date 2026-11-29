@@ -46,6 +46,7 @@ class LuisterService : Service(), ClaudeBrein.Apparaat {
     private lateinit var stem: Stem
     private lateinit var wekker: Wekker
     private lateinit var zwevend: Zwevend
+    private lateinit var demper: PiepDemper
     private var herkenner: SpeechRecognizer? = null
     private var opApparaat = true
     private var piep: ToneGenerator? = null
@@ -68,6 +69,7 @@ class LuisterService : Service(), ClaudeBrein.Apparaat {
         )
         stem = Stem(this, instellingen) { id -> hoofd.post { naPraten(id) } }
         zwevend = Zwevend(this) { hoofd.post { stopAlles(stilletjes = true) } }
+        demper = PiepDemper(this)
         piep = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 50) }.getOrNull()
         wakelock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sloppie:luisteren")
@@ -102,6 +104,7 @@ class LuisterService : Service(), ClaudeBrein.Apparaat {
         fase = Fase.UIT
         hoofd.removeCallbacksAndMessages(null)
         herkenner?.destroy()
+        demper.herstel()
         stopAlarm()
         stem.sluit()
         zwevend.weg()
@@ -148,6 +151,8 @@ class LuisterService : Service(), ClaudeBrein.Apparaat {
     private val startLuisteren = Runnable {
         if (fase != Fase.WACHT_OP_WEKWOORD && fase != Fase.WACHT_OP_OPDRACHT) return@Runnable
         val r = herkenner ?: maakHerkenner()
+        // Geen piepje van Google bij elke (her)start van de spraakherkenning.
+        if (instellingen.piepjesDempen) demper.demp() else demper.herstel()
         try {
             r.startListening(luisterIntent(fase == Fase.WACHT_OP_OPDRACHT))
             if (fase == Fase.WACHT_OP_WEKWOORD && alarm == null) Status.meld("Luistert naar \"Hé ${naam()}\"…")
@@ -343,6 +348,7 @@ class LuisterService : Service(), ClaudeBrein.Apparaat {
             fase = Fase.GEDEMPT
             hoofd.removeCallbacks(startLuisteren)
             herkenner?.destroy(); herkenner = null
+            demper.herstel()
             stem.stil()
             zwevend.verberg()
             Status.meld("Microfoon staat uit. Tik op \"Microfoon aan\" in de melding.")
