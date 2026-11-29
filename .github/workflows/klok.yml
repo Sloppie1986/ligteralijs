@@ -2,7 +2,8 @@ name: Klok (elk kwartier verversen)
 
 # GitHub start de geplande runs (schedule) van deze repo niet. Deze klok draait daarom zelf:
 # hij start elk kwartier de update-workflow en start zichzelf na bijna 6 uur opnieuw.
-# Publieke repo, dus de Actions-minuten zijn gratis. Uitzetten: Actions > Klok > Disable workflow.
+# Publieke repo, dus de Actions-minuten zijn gratis. Uitzetten: Actions > Klok > Disable workflow
+# (annuleren alleen helpt niet: dan start hij zichzelf opnieuw, en de update-workflow wekt hem ook).
 
 on:
   workflow_dispatch:
@@ -35,6 +36,12 @@ jobs:
             gh workflow run update.yml --ref main || echo "starten mislukt, volgende keer opnieuw"
             sleep 900
           done
+      # Ook na annuleren herstarten: GitHub breekt een lange run soms zelf af (29-11 om 03:13),
+      # en dan stond de klok stil. Alleen herstarten als er geen andere klok loopt of wacht,
+      # zodat twee klokken elkaar niet steeds afbreken en opnieuw starten.
       - name: Klok opnieuw starten
-        if: ${{ !cancelled() }}   # niet na annuleren, anders gaan twee klokken elkaar steeds herstarten
-        run: gh workflow run klok.yml --ref main
+        if: ${{ always() }}
+        run: |
+          andere=$(gh run list --workflow klok.yml --limit 20 --json databaseId,status \
+            --jq "[.[] | select(.databaseId != ${GITHUB_RUN_ID} and (.status == \"in_progress\" or .status == \"queued\" or .status == \"pending\" or .status == \"waiting\" or .status == \"requested\"))] | length")
+          if [ "${andere:-0}" -gt 0 ]; then echo "er loopt al een andere klok"; else gh workflow run klok.yml --ref main; fi
