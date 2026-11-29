@@ -29,8 +29,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - uses: android-actions/setup-android@v3
-
+      # De Android SDK staat al op de ubuntu-runners (ANDROID_HOME).
       - uses: gradle/actions/setup-gradle@v5
 
       - name: Testen
