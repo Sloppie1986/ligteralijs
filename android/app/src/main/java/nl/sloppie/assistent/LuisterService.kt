@@ -78,7 +78,17 @@ class LuisterService : Service(), ClaudeBrein.Apparaat {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(NOTIFICATIE_ID, melding(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        try {
+            startForeground(NOTIFICATIE_ID, melding(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } catch (e: Exception) {
+            // Android 14+ weigert de microfoon als de app niet in beeld is (bv. herstart door het systeem).
+            // Dan niet crashen, maar netjes stoppen en vragen om Sloppie even te openen.
+            Log.e(TAG, "startForeground geweigerd", e)
+            Status.meld("Android gaf geen toegang tot de microfoon op de achtergrond. Open Sloppie en tik op Start luisteren.")
+            NaHerstart.vraagOmTeOpenen(this, "Sloppie is gestopt", "Tik hier om Sloppie weer te laten luisteren.")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             ACTIE_STOP -> {
                 instellingen.actief = false
