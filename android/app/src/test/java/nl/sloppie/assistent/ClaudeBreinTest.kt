@@ -39,6 +39,9 @@ class ClaudeBreinTest {
                             .toString()
                     )
                     request.path == "/api/template" -> MockResponse().setBody("light.keuken\tKeuken\nlight.woonkamer\tWoonkamer\n")
+                    request.path == "/api/services/todo/get_items?return_response" -> MockResponse().setBody(
+                        """{"changed_states":[],"service_response":{"todo.boodschappen":{"items":[{"summary":"melk","status":"needs_action"}]}}}"""
+                    )
                     request.path!!.startsWith("/api/services/") -> MockResponse().setBody("[]")
                     else -> MockResponse().setResponseCode(404)
                 }
@@ -88,7 +91,7 @@ class ClaudeBreinTest {
         assertEquals("low", eerste.getJSONObject("output_config").getString("effort"))
         assertEquals("default", eerste.getString("fallbacks"))
         val tools = (0 until eerste.getJSONArray("tools").length()).map { eerste.getJSONArray("tools").getJSONObject(it).getString("name") }
-        assertEquals(listOf("zoek_apparaten", "lees_status", "bedien", "web_search"), tools)
+        assertEquals(listOf("zoek_apparaten", "lees_status", "bedien", "zet_timer", "zet_wekker", "lijst_klokken", "stop_klokken", "stem", "web_search"), tools)
 
         val tweede = claudeVerzoeken[1].getJSONArray("messages")
         assertEquals(3, tweede.length())  // user, assistant (met denkblok), user (tool_result)
@@ -116,6 +119,34 @@ class ClaudeBreinTest {
         assertEquals("Die sensor kan ik niet vinden.", brein.vraag("hoe warm is het op zolder"))
         val res = claudeVerzoeken[1].getJSONArray("messages").getJSONObject(2).getJSONArray("content").getJSONObject(0)
         assertTrue(res.optBoolean("is_error"))
+    }
+
+    @Test fun timersWekkersEnLijstjes() {
+        val gezet = mutableListOf<String>()
+        val apparaat = object : ClaudeBrein.Apparaat {
+            override fun timer(seconden: Long, naam: String) = "ok".also { gezet += "timer $seconden $naam" }
+            override fun wekker(wanneer: java.time.LocalDateTime, naam: String, herinnering: Boolean) =
+                "ok".also { gezet += "wekker $wanneer $naam $herinnering" }
+            override fun overzicht() = "geen"
+            override fun schrap(naam: String?, soort: String?) = "ok".also { gezet += "schrap $naam $soort" }
+            override fun stem(volume: Int?, snelheid: Float?) = "ok".also { gezet += "stem $volume $snelheid" }
+        }
+        antwoorden += bericht("tool_use",
+            """{"type":"tool_use","id":"a","name":"zet_timer","input":{"seconden":600,"naam":"pizza"}}""",
+            """{"type":"tool_use","id":"b","name":"zet_wekker","input":{"wanneer":"2030-01-02T07:00","naam":"vuilnis buiten","herinnering":true}}""",
+            """{"type":"tool_use","id":"c","name":"stem","input":{"volume":60}}""",
+            """{"type":"tool_use","id":"d","name":"bedien","input":{"domein":"todo","actie":"get_items","entity_id":"todo.boodschappen","antwoord_nodig":true}}""")
+        antwoorden += bericht("end_turn", """{"type":"text","text":"Geregeld."}""")
+        val brein = ClaudeBrein("sk-test", HomeAssistant(ha.url("").toString().trimEnd('/'), "ha-token"),
+            claude.url("").toString().trimEnd('/'), apparaat, "Noem me Sam.")
+        assertEquals("Geregeld.", brein.vraag("pizzatimer tien minuten"))
+        assertEquals(listOf("timer 600 pizza", "wekker 2030-01-02T07:00 vuilnis buiten true", "stem 60 null"), gezet)
+        // Eigen afspraken komen in de systeemprompt
+        assertTrue(claudeVerzoeken[0].get("system").toString().contains("Noem me Sam."))
+        // Alle vier resultaten in één bericht terug, boodschappenlijst inbegrepen
+        val res = claudeVerzoeken[1].getJSONArray("messages").getJSONObject(2).getJSONArray("content")
+        assertEquals(4, res.length())
+        assertTrue(res.getJSONObject(3).get("content").toString().contains("melk"))
     }
 
     @Test fun foutieveSleutelGeeftNetteZin() {

@@ -98,13 +98,19 @@ class HomeAssistant(private val basisUrl: String, private val token: String) {
     }
 
     /** Voert een Home Assistant-actie uit, bv. light.turn_on of media_player.volume_set. */
-    fun bedien(domein: String, actie: String, entityId: String?, gegevens: JSONObject?): String {
+    fun bedien(domein: String, actie: String, entityId: String?, gegevens: JSONObject?, antwoordNodig: Boolean = false): String {
         val body = gegevens ?: JSONObject()
         if (!entityId.isNullOrBlank()) {
             val ids = entityId.split(',').map { it.trim() }.filter { it.isNotEmpty() }
             body.put("entity_id", if (ids.size == 1) ids[0] else JSONArray(ids))
         }
-        post("/api/services/$domein/$actie", body.toString())
+        // Acties zoals todo.get_items, calendar.get_events en weather.get_forecasts geven gegevens terug.
+        val pad = "/api/services/$domein/$actie" + if (antwoordNodig) "?return_response" else ""
+        val antwoord = post(pad, body.toString())
+        if (antwoordNodig) {
+            val gegevensTerug = runCatching { JSONObject(antwoord).opt("service_response")?.toString() }.getOrNull() ?: antwoord
+            return gegevensTerug.take(6000)
+        }
         return "Gelukt: $domein.$actie uitgevoerd" + (entityId?.let { " op $it" } ?: "")
     }
 
