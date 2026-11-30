@@ -41,6 +41,9 @@ class LuisterService : Service(), ClaudeBrein.Apparaat {
 
     private val hoofd = Handler(Looper.getMainLooper())
     private val werker = Executors.newSingleThreadExecutor()
+    private val berichtenWerker = Executors.newSingleThreadScheduledExecutor()
+    private lateinit var ha: HomeAssistant
+    private val teZeggen = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private lateinit var instellingen: Instellingen
     private lateinit var brein: ClaudeBrein
     private lateinit var stem: Stem
@@ -63,8 +66,9 @@ class LuisterService : Service(), ClaudeBrein.Apparaat {
         super.onCreate()
         instellingen = Instellingen(this)
         wekker = Wekker({ instellingen.klokken = it }, instellingen.klokken)
+        ha = HomeAssistant(instellingen.haUrl, instellingen.haToken)
         brein = ClaudeBrein(
-            instellingen.claudeSleutel, HomeAssistant(instellingen.haUrl, instellingen.haToken),
+            instellingen.claudeSleutel, ha,
             apparaat = this, extraInstructies = instellingen.extraInstructies,
         )
         stem = Stem(this, instellingen) { id -> hoofd.post { naPraten(id) } }
@@ -75,6 +79,7 @@ class LuisterService : Service(), ClaudeBrein.Apparaat {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sloppie:luisteren")
             .apply { setReferenceCounted(false); acquire() }
         hoofd.post(klokTik)
+        berichtenWerker.scheduleWithFixedDelay({ haalBerichten() }, 5, 4, java.util.concurrent.TimeUnit.SECONDS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -120,6 +125,7 @@ class LuisterService : Service(), ClaudeBrein.Apparaat {
         zwevend.weg()
         piep?.release()
         werker.shutdownNow()
+        berichtenWerker.shutdownNow()
         wakelock?.release()
         Status.meld("Uit")
         super.onDestroy()
@@ -326,6 +332,12 @@ class LuisterService : Service(), ClaudeBrein.Apparaat {
 
     private fun naPraten(id: String?) {
         if (fase == Fase.UIT || fase == Fase.GEDEMPT) return
+        if (id == "bericht_gedempt") { fase = Fase.GEDEMPT; zwevend.verberg(); return }
+        if (id == "bericht") {
+            fase = Fase.WACHT_OP_WEKWOORD
+            hoofd.postDelayed({ if (fase == Fase.WACHT_OP_WEKWOORD && alarm == null) zwevend.verberg() }, 6000)
+            luister(300); return
+        }
         if (id == "alarm") { if (fase == Fase.PRAAT) fase = Fase.WACHT_OP_WEKWOORD; luister(300); return }
         if (fase != Fase.PRAAT) return
         // Stelde Sloppie een vraag (of staat doorpraten aan)? Dan meteen luisteren, zonder wekwoord.
@@ -371,8 +383,44 @@ class LuisterService : Service(), ClaudeBrein.Apparaat {
 
     // ---------- Timers, wekkers en herinneringen ----------
 
+    // ---------- Berichten van buitenaf (to-do-lijst in Home Assistant) ----------
+
+    private var berichtenPauzeTot = 0L
+
+    /** Draait elke 4 seconden op een eigen draad: nieuwe items van de lijst ophalen en wegstrepen. */
+    private fun haalBerichten() {
+        val lijst = instellingen.berichtenlijst
+        if (lijst.isBlank() || System.currentTimeMillis() < berichtenPauzeTot) return
+        try {
+            for (b in ha.berichten(lijst)) {
+                // Eerst weghalen, dan pas uitspreken: zo wordt niets twee keer gezegd.
+                ha.verwijderBericht(lijst, b.uid)
+                teZeggen += b.tekst
+            }
+        } catch (e: Exception) {
+            // Lijst bestaat (nog) niet of Home Assistant is even weg: een minuut wachten.
+            Log.i(TAG, "Berichtenlijst $lijst niet bereikbaar: ${e.message}")
+            berichtenPauzeTot = System.currentTimeMillis() + 60_000
+        }
+    }
+
+    /** Spreekt een wachtend bericht uit zodra Sloppie niet bezig is. */
+    private fun zegWachtendBericht() {
+        if (teZeggen.isEmpty() || alarm != null) return
+        if (fase != Fase.WACHT_OP_WEKWOORD && fase != Fase.GEDEMPT) return
+        val tekst = teZeggen.poll() ?: return
+        val wasGedempt = fase == Fase.GEDEMPT
+        Status.meld("📨 Bericht: $tekst")
+        if (instellingen.zwevendVenster) zwevend.toon("📨 Bericht", tekst)
+        herkenner?.cancel()
+        piep?.startTone(ToneGenerator.TONE_PROP_ACK, 150)
+        fase = Fase.PRAAT
+        hoofd.postDelayed({ stem.zeg(tekst, if (wasGedempt) "bericht_gedempt" else "bericht") }, 350)
+    }
+
     private val klokTik = object : Runnable {
         override fun run() {
+            zegWachtendBericht()
             wekker.verlopen().forEach { gaAf(it) }
             hoofd.postDelayed(this, 1000)
         }

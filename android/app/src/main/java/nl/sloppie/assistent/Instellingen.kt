@@ -64,6 +64,11 @@ class Instellingen(context: Context) {
         get() = prefs.getBoolean("piep_dempen", true)
         set(v) = prefs.edit().putBoolean("piep_dempen", v).apply()
 
+    /** To-do-lijst in Home Assistant waarvan Sloppie elk nieuw item hardop voorleest. Leeg = uit. */
+    var berichtenlijst: String
+        get() = str("berichtenlijst", "todo.sloppie")
+        set(v) = zet("berichtenlijst", v.trim())
+
     var actief: Boolean
         get() = prefs.getBoolean("actief", false)
         set(v) = prefs.edit().putBoolean("actief", v).apply()

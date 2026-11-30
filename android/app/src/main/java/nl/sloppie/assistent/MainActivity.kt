@@ -139,6 +139,9 @@ class MainActivity : Activity() {
         kop("Wekwoord")
         uitleg("Wat je na \"Hé\" roept.")
         val woord = veld(instellingen.wekwoord, "sloppie")
+        kop("Berichtenlijst (voorlezen op afstand)")
+        uitleg("Alles wat op deze to-do-lijst in Home Assistant komt, leest Sloppie direct hardop voor en haalt het daarna van de lijst. Zo kun je vanaf je telefoon of vanuit een Claude-chat een spraakbericht naar de tablet sturen. Leeg laten = uit.")
+        val lijst = veld(instellingen.berichtenlijst, "todo.sloppie")
         kop("Eigen afspraken en routines")
         uitleg("Schrijf in gewone taal wat Sloppie moet weten of doen. Bijvoorbeeld:\n• Als ik \"goedenacht\" zeg: alle lampen uit en de voordeur op slot.\n• Als ik \"goedemorgen\" zeg: keukenlamp aan, het weer van vandaag en mijn agenda.\n• Noem me Sam. \"De bank\" is de lamp light.woonkamer_2.")
         val extra = veld(instellingen.extraInstructies, "Jouw afspraken…", regels = 4)
@@ -159,6 +162,7 @@ class MainActivity : Activity() {
             instellingen.claudeSleutel = sleutel.text.toString()
             instellingen.wekwoord = woord.text.toString()
             instellingen.extraInstructies = extra.text.toString()
+            instellingen.berichtenlijst = lijst.text.toString()
             Toast.makeText(this, "Opgeslagen", Toast.LENGTH_SHORT).show()
             if (instellingen.actief) start()   // service opnieuw opstarten met de nieuwe gegevens
         }

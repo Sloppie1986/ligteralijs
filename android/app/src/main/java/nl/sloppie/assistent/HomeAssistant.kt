@@ -114,6 +114,23 @@ class HomeAssistant(private val basisUrl: String, private val token: String) {
         return "Gelukt: $domein.$actie uitgevoerd" + (entityId?.let { " op $it" } ?: "")
     }
 
+    /** Een bericht op de berichtenlijst (een to-do-lijst in Home Assistant). */
+    data class Bericht(val uid: String, val tekst: String)
+
+    /** Openstaande berichten op de lijst, oudste eerst. Gooit HaFout als de lijst niet bestaat. */
+    fun berichten(lijst: String): List<Bericht> {
+        val body = JSONObject().put("entity_id", lijst).put("status", "needs_action").toString()
+        val antwoord = JSONObject(post("/api/services/todo/get_items?return_response", body))
+        val items = antwoord.optJSONObject("service_response")?.optJSONObject(lijst)?.optJSONArray("items") ?: return emptyList()
+        return (0 until items.length()).map { items.getJSONObject(it) }
+            .map { Bericht(it.optString("uid", it.optString("summary")), listOf(it.optString("summary"), it.optString("description")).filter { t -> t.isNotBlank() && t != "null" }.joinToString(". ")) }
+            .filter { it.tekst.isNotBlank() }
+    }
+
+    fun verwijderBericht(lijst: String, uid: String) {
+        post("/api/services/todo/remove_item", JSONObject().put("entity_id", lijst).put("item", uid).toString())
+    }
+
     /** Snelle controle vanuit het instellingenscherm. */
     fun test(): String = JSONObject(get("/api/")).optString("message", "OK")
 
