@@ -2,3 +2,8 @@ prev.json
 result.json
 site/data.json
 __pycache__/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.kotlin/

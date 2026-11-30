@@ -1,0 +1,57 @@
+name: Sloppie-app bouwen
+
+on:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/sloppie-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # om de APK bij de release "sloppie" te zetten
+
+concurrency:
+  group: sloppie-app
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # De Android SDK staat al op de ubuntu-runners (ANDROID_HOME).
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Testen
+        run: ./gradlew testReleaseUnitTest
+
+      - name: APK bouwen
+        run: |
+          ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../sloppie.apk
+
+      - name: Bewaren als artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sloppie-apk
+          path: sloppie.apk
+
+      - name: Klaarzetten als release "sloppie" (download op de tablet)
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view sloppie >/dev/null 2>&1 || \
+            gh release create sloppie --title "Sloppie spraakassistent" --prerelease \
+              --notes "Open deze pagina op de Pixel Tablet en tik op sloppie.apk om te installeren. Wordt automatisch bijgewerkt."
+          gh release upload sloppie sloppie.apk --clobber
